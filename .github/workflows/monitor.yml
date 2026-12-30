@@ -43,6 +43,7 @@ jobs:
       deploy_needed: ${{ steps.run.outputs.deploy_needed }}
       deploy_ref:    ${{ steps.run.outputs.deploy_ref }}
       data_changed:  ${{ steps.run.outputs.data_changed }}
+      publish_ready: ${{ steps.run.outputs.publish_ready }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -96,7 +97,10 @@ jobs:
   # deployment is invoked explicitly with the exact SHA to publish.
   deploy:
     needs: monitor
-    if: needs.monitor.outputs.deploy_needed == 'true'
+    # A quality escalation is raised only after the monitor emits publish_ready.
+    # Preserve the failure as an alert, but allow safe data to reach the site.
+    # Missing outputs, earlier errors and cancelled runs must remain blocked.
+    if: ${{ !cancelled() && (needs.monitor.result == 'success' || needs.monitor.result == 'failure') && needs.monitor.outputs.publish_ready == 'true' && needs.monitor.outputs.deploy_needed == 'true' && needs.monitor.outputs.deploy_ref != '' }}
     permissions:
       contents: read
       pages: write
@@ -107,7 +111,7 @@ jobs:
 
   verify:
     needs: [monitor, deploy]
-    if: needs.deploy.result == 'success'
+    if: ${{ !cancelled() && needs.deploy.result == 'success' && needs.monitor.outputs.publish_ready == 'true' && needs.monitor.outputs.deploy_ref != '' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read

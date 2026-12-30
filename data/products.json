@@ -1,9 +1,9 @@
 {
   "meta": {
     "progetto": "Radar Coltelli Giapponesi",
-    "descrizione": "Osservazioni manuali di disponibilità di coltelli da cucina giapponesi presso rivenditori indipendenti.",
-    "aggiornato_il": "2026-08-23",
-    "metodo": "Verifica manuale sulle pagine prodotto pubbliche dei rivenditori.",
+    "descrizione": "Osservazioni di disponibilità di coltelli da cucina giapponesi presso rivenditori indipendenti, con controlli automatici programmati.",
+    "campione_iniziale_il": "2026-08-23",
+    "metodo": "Controlli automatici programmati due volte al giorno sulle fonti pubbliche dei rivenditori. In caso di mancata rilevazione, il valore e la data dell’ultima osservazione valida restano invariati.",
     "stati_disponibilita": ["Disponibile", "Esaurito", "Disponibilità incerta"],
     "rivenditori": [
       {

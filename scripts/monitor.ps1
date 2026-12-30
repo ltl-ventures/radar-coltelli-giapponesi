@@ -821,7 +821,8 @@ if ($Mode -eq 'write') {
 if ($pushedSha) {
     $deployRef = $pushedSha
 } else {
-    Invoke-Git @('fetch', 'origin', 'main', '--quiet') -AllowFail | Out-Null
+    # Never publish a stale origin/main if the recovery fetch failed.
+    Invoke-Git @('fetch', 'origin', 'main', '--quiet') | Out-Null
     $deployRef = (Invoke-Git @('rev-parse', 'origin/main')).out
 }
 
@@ -830,14 +831,20 @@ if ($Mode -eq 'write' -and $dataChanged) { $deployNeeded = $true }
 if ($liveOutOfSync)                      { $deployNeeded = $true }
 if ($ForceDeploy)                        { $deployNeeded = $true }
 
+if ($deployRef -notmatch '^[0-9a-f]{40}$') { throw 'INVALID DEPLOY REF: expected an exact commit SHA' }
+
 Set-ActionOutput 'deploy_needed' $(if ($deployNeeded) { 'true' } else { 'false' })
 Set-ActionOutput 'deploy_ref'    $deployRef
 Set-ActionOutput 'data_changed'  $(if ($dataChanged) { 'true' } else { 'false' })
 
 Write-Info ("gateway calls={0} refusals={1}" -f $script:GatewayCalls, $script:GatewayRefusals)
 
+# Emit the deployment safety gate only after validation and any required push.
+# A data-quality escalation below can fail the monitor without blocking verified data.
+Set-ActionOutput 'publish_ready' 'true'
+
 if ($script:Escalations.Count -gt 0) {
-    Write-Host "`nESCALATIONS (workflow will fail):"
+    Write-Host "`nESCALATIONS (monitor will fail; safe deployment may still run):"
     $script:Escalations | ForEach-Object { Write-Host "  - $_" }
     exit 1
 }
