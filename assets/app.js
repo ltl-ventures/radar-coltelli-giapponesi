@@ -27,6 +27,7 @@
     els.fDisp = $("f-disponibilita");
     els.fQ = $("f-ricerca");
     els.updated = $("aggiornato-il");
+    els.latest = $("ultimo-controllo-registrato");
 
     if (!els.output) { return; }
 
@@ -56,9 +57,7 @@
 
     if (els.status) { els.status.hidden = true; }
     if (els.controls) { els.controls.hidden = false; }
-    if (els.updated && state.meta.aggiornato_il) {
-      els.updated.textContent = formatDateOnly(state.meta.aggiornato_il);
-    }
+    showLatestObservation(state.rows);
 
     fillSelect(els.fRiv, unique(state.rows, "rivenditore"));
     fillSelect(els.fTipo, unique(state.rows, "tipo"));
@@ -90,6 +89,7 @@
   }
 
   function onError(err) {
+    showLatestObservation([]);
     if (els.controls) { els.controls.hidden = true; }
     if (els.status) {
       els.status.hidden = false;
@@ -291,12 +291,36 @@
     return "<time datetime=\"" + escapeHtml(iso) + "\">" + s + " UTC</time>";
   }
 
-  function formatDateOnly(iso) {
-    var d = new Date(iso + "T00:00:00Z");
-    if (isNaN(d.getTime())) { return iso; }
-    return new Intl.DateTimeFormat("it-IT", {
-      day: "numeric", month: "long", year: "numeric", timeZone: "UTC"
-    }).format(d);
+  // The summary describes recorded observations, not live stock or data refresh guarantees.
+  function observationMillis(value, now) {
+    if (typeof value !== "string" ||
+        !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(value)) { return null; }
+    var d = new Date(value);
+    var t = d.getTime();
+    if (!Number.isFinite(t) || d.toISOString().slice(0, 19) + "Z" !== value ||
+        t > now) { return null; }
+    return t;
+  }
+
+  function latestObservationText(rows, now) {
+    var times = rows.map(function (r) {
+      return observationMillis(r.ultimo_controllo, now);
+    }).filter(function (t) { return t !== null; });
+    if (!times.length) { return "non disponibile"; }
+    var latest = Math.max.apply(null, times);
+    var stamp = new Intl.DateTimeFormat("it-IT", {
+      day: "2-digit", month: "2-digit", year: "numeric",
+      hour: "2-digit", minute: "2-digit", timeZone: "Europe/Rome"
+    }).format(new Date(latest));
+    var suffix = " (" + times.length + "/" + rows.length + " righe con data valida";
+    if (Math.min.apply(null, times) !== latest) { suffix += "; date diverse per riga"; }
+    return stamp + " ora italiana" + suffix + ")";
+  }
+
+  function showLatestObservation(rows) {
+    var summary = latestObservationText(rows, Date.now());
+    if (els.updated) { els.updated.textContent = summary; }
+    if (els.latest) { els.latest.textContent = summary; }
   }
 
   function escapeHtml(s) {
