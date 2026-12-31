@@ -60,8 +60,17 @@
     showLatestObservation(state.rows);
 
     fillSelect(els.fRiv, unique(state.rows, "rivenditore"));
-    fillSelect(els.fTipo, unique(state.rows, "tipo"));
+    var tipi = unique(state.rows, "tipo");
+    fillSelect(els.fTipo, tipi);
     fillSelect(els.fDisp, unique(state.rows, "disponibilita"));
+
+    // Homepage links select only a type present in the current observations.
+    // Unknown or removed values fall back to the unfiltered view.
+    var requestedTipo = new URLSearchParams(window.location.search).get("tipo");
+    if (els.fTipo && tipi.indexOf(requestedTipo) !== -1) {
+      state.filters.tipo = requestedTipo;
+      els.fTipo.value = requestedTipo;
+    }
 
     bind(els.fRiv, "rivenditore");
     bind(els.fTipo, "tipo");
